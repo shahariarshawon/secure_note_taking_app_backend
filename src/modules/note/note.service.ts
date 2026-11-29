@@ -1,101 +1,115 @@
-import { User } from "../../models/user.model";
+import mongoose from 'mongoose';
 
-import { hashPassword, comparePassword } from "../../utils/password";
+import Note from '../../models/note.model';
 
-import { generateAccessToken } from "../../utils/jwt";
+import { AppError } from '../../utils/AppError';
 
-import { AppError } from "../../utils/AppError";
+import type {
+  CreateNoteInput,
+  UpdateNoteInput,
+} from './note.validation';
 
-import type { RegisterInput, LoginInput } from "./note.validation";
-
-import type { IUser, UserRole, UserStatus } from "../../models/user.model";
-
-import type { HydratedDocument } from "mongoose";
-
-interface PublicUser {
-  id: string;
-  name: string;
-  email: string;
-  role: UserRole;
-  interests: string[];
-  status: UserStatus;
-}
-
-const toPublicUser = (user: HydratedDocument<IUser>): PublicUser => {
-  return {
-    id: user._id.toString(),
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    interests: user.interests,
-    status: user.status,
-  };
-};
-
-const register = async (input: RegisterInput) => {
-  const email = input.email.toLowerCase().trim();
-
-  const existingUser = await User.findOne({ email });
-
-  if (existingUser) {
-    throw new AppError(409, "Email is already registered");
-  }
-
-  const hashedPassword = await hashPassword(input.password);
-
-  const user = await User.create({
-    name: input.name,
-    email,
-    password: hashedPassword,
-    interests: input.interests || [],
-
-    // Never accept the role from public registration.
-    role: "user",
-
-    status: "active",
+const createNote = async (
+  userId: string,
+  input: CreateNoteInput
+) => {
+  const note = await Note.create({
+    userId,
+    title: input.title,
+    content: input.content,
   });
 
-  const token = generateAccessToken(user._id.toString());
+  return note;
+};
+
+const getMyNotes = async (
+  userId: string,
+  page: number,
+  limit: number
+) => {
+  const skip = (page - 1) * limit;
+
+  const [notes, totalNotes] = await Promise.all([
+    Note.find({ userId })
+      .sort({ _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+
+    Note.countDocuments({ userId }),
+  ]);
 
   return {
-    user: toPublicUser(user),
-    token,
+    notes,
+    pagination: {
+      currentPage: page,
+      limit,
+      totalNotes,
+      totalPages: Math.ceil(totalNotes / limit),
+    },
   };
 };
 
-const login = async (input: LoginInput) => {
-  const email = input.email.toLowerCase().trim();
+const getNoteById = async (
+  userId: string,
+  noteId: string
+) => {
+  const note = await Note.findOne({
+    _id: noteId,
+    userId,
+  });
 
-  // Password is excluded by default in the User schema.
-  // Explicitly include it for password comparison.
-  const user = await User.findOne({ email }).select("+password");
-
-  if (!user) {
-    throw new AppError(401, "Invalid email or password");
+  if (!note) {
+    throw new AppError(404, 'Note not found');
   }
 
-  const isPasswordCorrect = await comparePassword(
-    input.password,
-    user.password,
+  return note;
+};
+
+const updateNote = async (
+  userId: string,
+  noteId: string,
+  input: UpdateNoteInput
+) => {
+  const note = await Note.findOneAndUpdate(
+    {
+      _id: noteId,
+      userId,
+    },
+    {
+      $set: input,
+    },
+    {
+      new: true,
+      runValidators: true,
+    }
   );
 
-  if (!isPasswordCorrect) {
-    throw new AppError(401, "Invalid email or password");
+  if (!note) {
+    throw new AppError(404, 'Note not found');
   }
 
-  if (user.status !== "active") {
-    throw new AppError(403, "Your account has been deactivated");
-  }
-
-  const token = generateAccessToken(user._id.toString());
-
-  return {
-    user: toPublicUser(user),
-    token,
-  };
+  return note;
 };
 
-export const AuthService = {
-  register,
-  login,
+const deleteNote = async (
+  userId: string,
+  noteId: string
+) => {
+  const note = await Note.findOneAndDelete({
+    _id: noteId,
+    userId,
+  });
+
+  if (!note) {
+    throw new AppError(404, 'Note not found');
+  }
+};
+
+export const NoteService = {
+  createNote,
+  getMyNotes,
+  getNoteById,
+  updateNote,
+  deleteNote,
 };
