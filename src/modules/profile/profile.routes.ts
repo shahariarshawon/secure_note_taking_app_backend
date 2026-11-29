@@ -1,92 +1,43 @@
-import { Router } from "express";
+import { Router } from 'express';
 
 import {
-  createPost,
-  getAllPosts,
-  getPostById,
-  getPostsByUser,
-  updatePost,
-  deletePost,
-} from "./profile.controller";
+  getMyProfile,
+  updateMyProfile,
+  deactivateMyAccount,
+} from './profile.controller';
 
 import {
-  createPostSchema,
-  updatePostSchema,
-  paginationSchema,
-  postIdSchema,
-  userIdSchema,
-} from "./profile.validation";
+  updateProfileSchema,
+} from './profile.validation';
 
-import { authenticate } from "../../middlewares/auth.middleware";
+import { authenticate } from '../../middlewares/auth.middleware';
 
-import { validateBody } from "../auth/auth.validation";
+import { validateBody } from '../auth/auth.validation';
 
-import { asyncHandler } from "../../utils/asyncHandler";
+import { asyncHandler } from '../../utils/asyncHandler';
 
 const router = Router();
 
-// Validate pagination query
-const validatePagination = (req: any, _res: any, next: any) => {
-  const result = paginationSchema.safeParse(req.query);
+// All profile routes require authentication
+router.use(authenticate);
 
-  if (!result.success) {
-    return next(result.error);
-  }
-
-  next();
-};
-
-// Validate post ID
-const validatePostId = (req: any, _res: any, next: any) => {
-  const result = postIdSchema.safeParse(req.params.id);
-
-  if (!result.success) {
-    return next(result.error);
-  }
-
-  next();
-};
-
-// Validate user ID
-const validateUserId = (req: any, _res: any, next: any) => {
-  const result = userIdSchema.safeParse(req.params.userId);
-
-  if (!result.success) {
-    return next(result.error);
-  }
-
-  next();
-};
-
-// Public routes
-router.get("/", validatePagination, asyncHandler(getAllPosts));
-
-// Keep this route before /:id
+// Get own profile
 router.get(
-  "/user/:userId",
-  validateUserId,
-  validatePagination,
-  asyncHandler(getPostsByUser),
+  '/',
+  asyncHandler(getMyProfile)
 );
 
-router.get("/:id", validatePostId, asyncHandler(getPostById));
-
-// Authenticated routes
-router.post(
-  "/",
-  authenticate,
-  validateBody(createPostSchema),
-  asyncHandler(createPost),
-);
-
+// Update own profile
 router.patch(
-  "/:id",
-  authenticate,
-  validatePostId,
-  validateBody(updatePostSchema),
-  asyncHandler(updatePost),
+  '/',
+  validateBody(updateProfileSchema),
+  asyncHandler(updateMyProfile)
 );
 
-router.delete("/:id", authenticate, validatePostId, asyncHandler(deletePost));
+// Deactivate own account
+router.delete(
+  '/',
+  asyncHandler(deactivateMyAccount)
+);
 
 export default router;
