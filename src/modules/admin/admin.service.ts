@@ -1,101 +1,251 @@
-import { User } from "../../models/user.model";
+import mongoose from 'mongoose';
 
-import { hashPassword, comparePassword } from "../../utils/password";
+import { User } from '../../models/user.model';
+import Note from '../../models/note.model';
+import Post from '../../models/post.model';
 
-import { generateAccessToken } from "../../utils/jwt";
+import { AppError } from '../../utils/AppError';
 
-import { AppError } from "../../utils/AppError";
+import type { UpdateUserInput } from './admin.validation';
 
-import type { RegisterInput, LoginInput } from "./admin.validation";
+// Get all users with pagination
+const getAllUsers = async (
+  page: number,
+  limit: number
+) => {
+  const skip = (page - 1) * limit;
 
-import type { IUser, UserRole, UserStatus } from "../../models/user.model";
+  const [users, totalUsers] = await Promise.all([
+    User.find()
+      .select('-password')
+      .sort({ _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
 
-import type { HydratedDocument } from "mongoose";
+    User.countDocuments(),
+  ]);
 
-interface PublicUser {
-  id: string;
-  name: string;
-  email: string;
-  role: UserRole;
-  interests: string[];
-  status: UserStatus;
-}
-
-const toPublicUser = (user: HydratedDocument<IUser>): PublicUser => {
   return {
-    id: user._id.toString(),
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    interests: user.interests,
-    status: user.status,
+    users,
+    pagination: {
+      currentPage: page,
+      limit,
+      totalUsers,
+      totalPages: Math.ceil(totalUsers / limit),
+    },
   };
 };
 
-const register = async (input: RegisterInput) => {
-  const email = input.email.toLowerCase().trim();
-
-  const existingUser = await User.findOne({ email });
-
-  if (existingUser) {
-    throw new AppError(409, "Email is already registered");
-  }
-
-  const hashedPassword = await hashPassword(input.password);
-
-  const user = await User.create({
-    name: input.name,
-    email,
-    password: hashedPassword,
-    interests: input.interests || [],
-
-    // Never accept the role from public registration.
-    role: "user",
-
-    status: "active",
-  });
-
-  const token = generateAccessToken(user._id.toString());
-
-  return {
-    user: toPublicUser(user),
-    token,
-  };
-};
-
-const login = async (input: LoginInput) => {
-  const email = input.email.toLowerCase().trim();
-
-  // Password is excluded by default in the User schema.
-  // Explicitly include it for password comparison.
-  const user = await User.findOne({ email }).select("+password");
+// Get one user
+const getUserById = async (userId: string) => {
+  const user = await User.findById(userId)
+    .select('-password')
+    .lean();
 
   if (!user) {
-    throw new AppError(401, "Invalid email or password");
+    throw new AppError(404, 'User not found');
   }
 
-  const isPasswordCorrect = await comparePassword(
-    input.password,
-    user.password,
-  );
+  return user;
+};
 
-  if (!isPasswordCorrect) {
-    throw new AppError(401, "Invalid email or password");
+// Update user role or account status
+const updateUser = async (
+  userId: string,
+  input: UpdateUserInput
+) => {
+  const user = await User.findById(userId);
+
+  if (!user) {
+    throw new AppError(404, 'User not found');
   }
 
-  if (user.status !== "active") {
-    throw new AppError(403, "Your account has been deactivated");
+  const isCurrentlyActiveAdmin =
+    user.role === 'admin' && user.status === 'active';
+
+  const willDeactivate =
+    input.status === 'deactivated';
+
+  const willDemote =
+    input.role === 'user';
+
+  // Protect the last active admin
+  if (
+    isCurrentlyActiveAdmin &&
+    (willDeactivate || willDemote)
+  ) {
+    const activeAdminCount = await User.countDocuments({
+      role: 'admin',
+      status: 'active',
+    });
+
+    if (activeAdminCount <= 1) {
+      throw new AppError(
+        400,
+        'The last active admin cannot be deactivated or demoted'
+      );
+    }
   }
 
-  const token = generateAccessToken(user._id.toString());
+  if (input.status !== undefined) {
+    user.status = input.status;
+  }
+
+  if (input.role !== undefined) {
+    user.role = input.role;
+  }
+
+  await user.save();
+
+  // Never return the password
+  const updatedUser = await User.findById(userId)
+    .select('-password')
+    .lean();
+
+  return updatedUser;
+};
+
+// Get all notes with pagination
+const getAllNotes = async (
+  page: number,
+  limit: number
+) => {
+  const skip = (page - 1) * limit;
+
+  const [notes, totalNotes] = await Promise.all([
+    Note.find()
+      .populate('userId', 'name email')
+      .sort({ _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+
+    Note.countDocuments(),
+  ]);
 
   return {
-    user: toPublicUser(user),
-    token,
+    notes,
+    pagination: {
+      currentPage: page,
+      limit,
+      totalNotes,
+      totalPages: Math.ceil(totalNotes / limit),
+    },
   };
 };
 
-export const AuthService = {
-  register,
-  login,
+// Get all posts with pagination
+const getAllPosts = async (
+  page: number,
+  limit: number
+) => {
+  const skip = (page - 1) * limit;
+
+  const [posts, totalPosts] = await Promise.all([
+    Post.find()
+      .populate('userId', 'name email')
+      .sort({ _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+
+    Post.countDocuments(),
+  ]);
+
+  return {
+    posts,
+    pagination: {
+      currentPage: page,
+      limit,
+      totalPosts,
+      totalPages: Math.ceil(totalPosts / limit),
+    },
+  };
+};
+
+// Group active users by interests
+// One User.aggregate() call only
+const getUsersGroupedByInterests = async (
+  page: number,
+  limit: number
+) => {
+  const skip = (page - 1) * limit;
+
+  const result = await User.aggregate([
+    {
+      $match: {
+        status: 'active',
+      },
+    },
+
+    {
+      $unwind: '$interests',
+    },
+
+    {
+      $group: {
+        _id: '$interests',
+        totalUsers: {
+          $sum: 1,
+        },
+        users: {
+          $push: {
+            _id: '$_id',
+            name: '$name',
+            email: '$email',
+          },
+        },
+      },
+    },
+
+    {
+      $sort: {
+        _id: 1,
+      },
+    },
+
+    {
+      $facet: {
+        interests: [
+          { $skip: skip },
+          { $limit: limit },
+          {
+            $project: {
+              _id: 0,
+              interest: '$_id',
+              totalUsers: 1,
+              users: 1,
+            },
+          },
+        ],
+
+        totalCount: [
+          { $count: 'total' },
+        ],
+      },
+    },
+  ]);
+
+  const interests = result[0]?.interests ?? [];
+  const totalGroups = result[0]?.totalCount[0]?.total ?? 0;
+
+  return {
+    interests,
+    pagination: {
+      currentPage: page,
+      limit,
+      totalGroups,
+      totalPages: Math.ceil(totalGroups / limit),
+    },
+  };
+};
+
+export const AdminService = {
+  getAllUsers,
+  getUserById,
+  updateUser,
+  getAllNotes,
+  getAllPosts,
+  getUsersGroupedByInterests,
 };
