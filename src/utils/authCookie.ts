@@ -14,6 +14,9 @@ const sameSite: CookieOptions['sameSite'] =
     ? sameSiteValue
     : 'lax';
 
+const maxAgeMs =
+  Number(process.env.COOKIE_MAX_AGE_MS) || 86400000;
+
 const commonCookieOptions: CookieOptions = {
   httpOnly: true,
   secure:
@@ -29,7 +32,7 @@ export const setAuthCookie = (
 ): void => {
   res.cookie(AUTH_COOKIE_NAME, token, {
     ...commonCookieOptions,
-    maxAge: Number(process.env.COOKIE_MAX_AGE_MS || 86400000),
+    maxAge: maxAgeMs,
   });
 };
 
