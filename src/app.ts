@@ -3,7 +3,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 
 import authRoutes from './modules/auth/auth.routes';
-
+import noteRoutes from './modules/note/note.routes';
 import { errorHandler } from './middlewares/error.middleware';
 
 const app = express();
@@ -35,6 +35,7 @@ app.get('/health', (_req, res) => {
 
 // API routes
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/notes', noteRoutes);
 
 // Global error handler must come after routes.
 app.use(errorHandler);
