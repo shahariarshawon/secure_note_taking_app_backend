@@ -1,16 +1,8 @@
 import { Schema, model } from 'mongoose';
 
-export const USER_ROLES = ['user', 'admin'] as const;
+export type UserRole = 'user' | 'admin';
 
-export const ACCOUNT_STATUSES = [
-  'active',
-  'deactivated',
-] as const;
-
-export type UserRole = (typeof USER_ROLES)[number];
-
-export type AccountStatus =
-  (typeof ACCOUNT_STATUSES)[number];
+export type UserStatus = 'active' | 'deactivated';
 
 export interface IUser {
   name: string;
@@ -18,7 +10,7 @@ export interface IUser {
   password: string;
   role: UserRole;
   interests: string[];
-  status: AccountStatus;
+  status: UserStatus;
 }
 
 const userSchema = new Schema<IUser>(
@@ -27,15 +19,16 @@ const userSchema = new Schema<IUser>(
       type: String,
       required: true,
       trim: true,
-      maxlength: 100,
+      minlength: 2,
+      maxlength: 80,
     },
 
     email: {
       type: String,
       required: true,
-      unique: true,
-      lowercase: true,
       trim: true,
+      lowercase: true,
+      maxlength: 254,
     },
 
     password: {
@@ -46,7 +39,7 @@ const userSchema = new Schema<IUser>(
 
     role: {
       type: String,
-      enum: USER_ROLES,
+      enum: ['user', 'admin'],
       default: 'user',
       required: true,
     },
@@ -58,7 +51,7 @@ const userSchema = new Schema<IUser>(
 
     status: {
       type: String,
-      enum: ACCOUNT_STATUSES,
+      enum: ['active', 'deactivated'],
       default: 'active',
       required: true,
     },
@@ -68,12 +61,9 @@ const userSchema = new Schema<IUser>(
   }
 );
 
-// Custom index for login and duplicate email prevention.
 userSchema.index(
   { email: 1 },
   { unique: true, name: 'email_1' }
 );
 
-const User = model<IUser>('User', userSchema);
-
-export default User;
+export const User = model<IUser>('User', userSchema);
