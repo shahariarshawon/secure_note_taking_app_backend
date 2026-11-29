@@ -1,170 +1,85 @@
-import mongoose from "mongoose";
+import { User } from '../../models/user.model';
+import { AppError } from '../../utils/AppError';
 
-import Post from "../../models/post.model";
-import { AppError } from "../../utils/AppError";
+import type {
+  UpdateProfileInput,
+} from './profile.validation';
 
-import type { CreatePostInput, UpdatePostInput } from "./profile.validation";
+// Get own profile
+const getMyProfile = async (userId: string) => {
+  const user = await User.findById(userId)
+    .select('-password')
+    .lean();
 
-// Create a post
-const createPost = async (userId: string, input: CreatePostInput) => {
-  const post = await Post.create({
-    userId,
-    title: input.title,
-    content: input.content,
-  });
-
-  return post;
-};
-
-// Get all public posts with pagination
-const getAllPosts = async (page: number, limit: number) => {
-  const skip = (page - 1) * limit;
-
-  const [posts, totalPosts] = await Promise.all([
-    Post.find()
-      .sort({ _id: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate("userId", "name")
-      .lean(),
-
-    Post.countDocuments(),
-  ]);
-
-  return {
-    posts,
-    pagination: {
-      currentPage: page,
-      limit,
-      totalPosts,
-      totalPages: Math.ceil(totalPosts / limit),
-    },
-  };
-};
-
-// Get one public post
-const getPostById = async (postId: string) => {
-  const post = await Post.findById(postId).populate("userId", "name");
-
-  if (!post) {
-    throw new AppError(404, "Post not found");
+  if (!user) {
+    throw new AppError(404, 'User not found');
   }
 
-  return post;
+  return user;
 };
 
-// Get posts belonging to a particular user
-// Uses one aggregation pipeline with $lookup
-const getPostsByUser = async (userId: string, page: number, limit: number) => {
-  const skip = (page - 1) * limit;
-
-  const result = await Post.aggregate([
-    {
-      $match: {
-        userId: new mongoose.Types.ObjectId(userId),
-      },
-    },
-
-    {
-      $sort: {
-        _id: -1,
-      },
-    },
-
-    {
-      $lookup: {
-        from: "users",
-        localField: "userId",
-        foreignField: "_id",
-        as: "author",
-      },
-    },
-
-    {
-      $unwind: "$author",
-    },
-
-    {
-      $project: {
-        title: 1,
-        content: 1,
-        createdAt: 1,
-        updatedAt: 1,
-        userId: 1,
-        author: {
-          _id: "$author._id",
-          name: "$author.name",
-        },
-      },
-    },
-
-    {
-      $facet: {
-        posts: [{ $skip: skip }, { $limit: limit }],
-
-        totalCount: [{ $count: "total" }],
-      },
-    },
-  ]);
-
-  const posts = result[0]?.posts ?? [];
-  const totalPosts = result[0]?.totalCount[0]?.total ?? 0;
-
-  return {
-    posts,
-    pagination: {
-      currentPage: page,
-      limit,
-      totalPosts,
-      totalPages: Math.ceil(totalPosts / limit),
-    },
-  };
-};
-
-// Update only the owner's post
-const updatePost = async (
+// Update own profile
+const updateMyProfile = async (
   userId: string,
-  postId: string,
-  input: UpdatePostInput,
+  input: UpdateProfileInput
 ) => {
-  const post = await Post.findOneAndUpdate(
-    {
-      _id: postId,
-      userId,
-    },
-    {
-      $set: input,
-    },
-    {
-      new: true,
-      runValidators: true,
-    },
-  );
+  const user = await User.findById(userId);
 
-  if (!post) {
-    throw new AppError(404, "Post not found");
+  if (!user) {
+    throw new AppError(404, 'User not found');
   }
 
-  return post;
-};
-
-// Delete only the owner's post
-const deletePost = async (userId: string, postId: string) => {
-  const post = await Post.findOneAndDelete({
-    _id: postId,
-    userId,
-  });
-
-  if (!post) {
-    throw new AppError(404, "Post not found");
+  if (input.name !== undefined) {
+    user.name = input.name;
   }
+
+  if (input.interests !== undefined) {
+    user.interests = input.interests;
+  }
+
+  await user.save();
+
+  const updatedUser = await User.findById(userId)
+    .select('-password')
+    .lean();
+
+  return updatedUser;
 };
 
-export const PostService = {
-  createPost,
-  getAllPosts,
-  getPostById,
-  getPostsByUser,
-  updatePost,
-  deletePost,
+// Deactivate own account
+const deactivateMyAccount = async (userId: string) => {
+  const user = await User.findById(userId);
+
+  if (!user) {
+    throw new AppError(404, 'User not found');
+  }
+
+  if (user.status === 'deactivated') {
+    throw new AppError(400, 'Account is already deactivated');
+  }
+
+  // Protect the last active admin
+  if (user.role === 'admin' && user.status === 'active') {
+    const activeAdminCount = await User.countDocuments({
+      role: 'admin',
+      status: 'active',
+    });
+
+    if (activeAdminCount <= 1) {
+      throw new AppError(
+        400,
+        'The last active admin cannot deactivate their account'
+      );
+    }
+  }
+
+  user.status = 'deactivated';
+
+  await user.save();
+};
+
+export const ProfileService = {
+  getMyProfile,
+  updateMyProfile,
+  deactivateMyAccount,
 };
