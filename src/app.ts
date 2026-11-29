@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import authRoutes from './modules/auth/auth.routes';
 import noteRoutes from './modules/note/note.routes';
 import postRoutes from './modules/post/post.routes';
+import adminRoutes from './modules/admin/admin.routes';
 import { errorHandler } from './middlewares/error.middleware';
 
 const app = express();
@@ -38,6 +39,7 @@ app.get('/health', (_req, res) => {
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/notes', noteRoutes);
 app.use('/api/v1/posts', postRoutes);
+app.use('/api/v1/admin', adminRoutes);
 
 
 // Global error handler must come after routes.
