@@ -1,23 +1,21 @@
 # Dependencies
 node_modules/
 
+# Compiled files
+dist/
+
 # Environment variables
 .env
 .env.*
 !.env.example
 
 # Logs
-logs/
 *.log
 npm-debug.log*
 
 # Test coverage
 coverage/
 
-# Operating system files
+# Operating system
 .DS_Store
 Thumbs.db
-
-# Editor settings
-.vscode/
-.idea/
