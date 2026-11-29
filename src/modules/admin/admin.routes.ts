@@ -1,3 +1,4 @@
+
 import { Router } from 'express';
 
 import type {
@@ -69,18 +70,29 @@ const validateUserId = (
 };
 
 // User management
+
+// IMPORTANT: Specific routes must come before dynamic routes.
+router.get(
+  '/users/interests',
+  validatePagination,
+  asyncHandler(getUsersGroupedByInterests)
+);
+
+// Get all users
 router.get(
   '/users',
   validatePagination,
   asyncHandler(getAllUsers)
 );
 
+// Get a single user by ID
 router.get(
   '/users/:id',
   validateUserId,
   asyncHandler(getUserById)
 );
 
+// Update a user
 router.patch(
   '/users/:id',
   validateUserId,
@@ -100,13 +112,6 @@ router.get(
   '/posts',
   validatePagination,
   asyncHandler(getAllPosts)
-);
-
-// Group active users by interests
-router.get(
-  '/users/interests',
-  validatePagination,
-  asyncHandler(getUsersGroupedByInterests)
 );
 
 export default router;
