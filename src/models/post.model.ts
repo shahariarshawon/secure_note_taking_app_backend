@@ -1,7 +1,7 @@
-import { Schema, model, Types } from 'mongoose';
+import mongoose, { Schema } from 'mongoose';
 
 export interface IPost {
-  userId: Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
   title: string;
   content: string;
 }
@@ -13,18 +13,18 @@ const postSchema = new Schema<IPost>(
       ref: 'User',
       required: true,
     },
-
     title: {
       type: String,
       required: true,
       trim: true,
-      maxlength: 120,
+      minlength: 1,
+      maxlength: 150,
     },
-
     content: {
       type: String,
       required: true,
       trim: true,
+      minlength: 1,
       maxlength: 10000,
     },
   },
@@ -33,12 +33,11 @@ const postSchema = new Schema<IPost>(
   }
 );
 
-// Supports user-specific post retrieval and lookup operations.
 postSchema.index(
   { userId: 1, _id: -1 },
   { name: 'post_user_id_desc' }
 );
 
-const Post = model<IPost>('Post', postSchema);
+const Post = mongoose.model<IPost>('Post', postSchema);
 
 export default Post;
