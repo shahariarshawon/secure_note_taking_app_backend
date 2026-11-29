@@ -1,7 +1,7 @@
-import { Schema, model, Types } from 'mongoose';
+import mongoose, { Schema } from 'mongoose';
 
 export interface INote {
-  userId: Types.ObjectId;
+  userId: mongoose.Types.ObjectId;
   title: string;
   content: string;
 }
@@ -18,13 +18,15 @@ const noteSchema = new Schema<INote>(
       type: String,
       required: true,
       trim: true,
-      maxlength: 120,
+      minlength: 1,
+      maxlength: 150,
     },
 
     content: {
       type: String,
       required: true,
       trim: true,
+      minlength: 1,
       maxlength: 10000,
     },
   },
@@ -33,12 +35,12 @@ const noteSchema = new Schema<INote>(
   }
 );
 
-// Supports personal note filtering and descending ID pagination.
+// Helps retrieve a user's notes in descending order.
 noteSchema.index(
   { userId: 1, _id: -1 },
   { name: 'note_user_id_desc' }
 );
 
-const Note = model<INote>('Note', noteSchema);
+const Note = mongoose.model<INote>('Note', noteSchema);
 
 export default Note;
