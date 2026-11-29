@@ -32,6 +32,17 @@ app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+//  main route
+app.get('/', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Welcome to Secure Note-Taking Application API',
+    version: '1.0.0',
+    documentation: 'API is running successfully',
+    health: '/health',
+  });
+});
+
 // Health check
 app.get('/health', (_req, res) => {
   res.status(200).json({
