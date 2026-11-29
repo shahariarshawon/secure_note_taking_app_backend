@@ -1,72 +1,123 @@
-import type { Request, Response, NextFunction, RequestHandler } from "express";
+import type {
+  Request,
+  Response,
+} from 'express';
 
-import { AuthService } from "./admin.service";
+import { AdminService } from './admin.service';
 
-import { setAuthCookie, clearAuthCookie } from "../../utils/authCookie";
+import type {
+  UpdateUserInput,
+} from './admin.validation';
 
-import { AppError } from "../../utils/AppError";
-
-import type { RegisterInput, LoginInput } from "./admin.validation";
-
-export const register = async (
+// Get all users
+export const getAllUsers = async (
   req: Request,
-  res: Response,
-  _next: NextFunction,
+  res: Response
 ): Promise<void> => {
-  const result = await AuthService.register(req.body as RegisterInput);
+  const page = Number(req.query.page) || 1;
+  const limit = Number(req.query.limit) || 10;
 
-  setAuthCookie(res, result.token);
-
-  res.status(201).json({
-    success: true,
-    message: "Registration successful",
-    data: {
-      user: result.user,
-    },
-  });
-};
-
-export const login = async (
-  req: Request,
-  res: Response,
-  _next: NextFunction,
-): Promise<void> => {
-  const result = await AuthService.login(req.body as LoginInput);
-
-  setAuthCookie(res, result.token);
+  const result = await AdminService.getAllUsers(
+    page,
+    limit
+  );
 
   res.status(200).json({
     success: true,
-    message: "Login successful",
-    data: {
-      user: result.user,
-    },
+    message: 'Users retrieved successfully',
+    data: result,
   });
 };
 
-export const logout: RequestHandler = (_req, res) => {
-  clearAuthCookie(res);
-
-  res.status(200).json({
-    success: true,
-    message: "Logout successful",
-  });
-};
-
-export const me = async (
+// Get one user
+export const getUserById = async (
   req: Request,
-  res: Response,
-  _next: NextFunction,
+  res: Response
 ): Promise<void> => {
-  if (!req.user) {
-    throw new AppError(401, "You are not authenticated");
-  }
+  const user = await AdminService.getUserById(
+    String(req.params.id)
+  );
 
   res.status(200).json({
     success: true,
-    message: "User profile retrieved successfully",
-    data: {
-      user: req.user,
-    },
+    message: 'User retrieved successfully',
+    data: { user },
+  });
+};
+
+// Update user status or role
+export const updateUser = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  const user = await AdminService.updateUser(
+    String(req.params.id),
+    req.body as UpdateUserInput
+  );
+
+  res.status(200).json({
+    success: true,
+    message: 'User updated successfully',
+    data: { user },
+  });
+};
+
+// Get all notes
+export const getAllNotes = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  const page = Number(req.query.page) || 1;
+  const limit = Number(req.query.limit) || 10;
+
+  const result = await AdminService.getAllNotes(
+    page,
+    limit
+  );
+
+  res.status(200).json({
+    success: true,
+    message: 'All notes retrieved successfully',
+    data: result,
+  });
+};
+
+// Get all posts
+export const getAllPosts = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  const page = Number(req.query.page) || 1;
+  const limit = Number(req.query.limit) || 10;
+
+  const result = await AdminService.getAllPosts(
+    page,
+    limit
+  );
+
+  res.status(200).json({
+    success: true,
+    message: 'All posts retrieved successfully',
+    data: result,
+  });
+};
+
+// Get users grouped by interests
+export const getUsersGroupedByInterests = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  const page = Number(req.query.page) || 1;
+  const limit = Number(req.query.limit) || 10;
+
+  const result = await AdminService.getUsersGroupedByInterests(
+    page,
+    limit
+  );
+
+  res.status(200).json({
+    success: true,
+    message: 'Users grouped by interests retrieved successfully',
+    data: result,
   });
 };
