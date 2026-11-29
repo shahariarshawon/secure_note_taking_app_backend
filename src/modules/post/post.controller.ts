@@ -1,88 +1,119 @@
-import type { Request, Response } from "express";
+import type {
+  Request,
+  Response,
+} from 'express';
 
-import { NoteService } from "./post.service";
+import { PostService } from './post.service';
 
-import type { CreateNoteInput, UpdateNoteInput } from "./post.validation";
+import type {
+  CreatePostInput,
+  UpdatePostInput,
+} from './post.validation';
 
-export const createNote = async (
+// Create post
+export const createPost = async (
   req: Request,
-  res: Response,
+  res: Response
 ): Promise<void> => {
-  const note = await NoteService.createNote(
+  const post = await PostService.createPost(
     req.user!.id,
-    req.body as CreateNoteInput,
+    req.body as CreatePostInput
   );
 
   res.status(201).json({
     success: true,
-    message: "Note created successfully",
-    data: {
-      note,
-    },
+    message: 'Post created successfully',
+    data: { post },
   });
 };
 
-export const getMyNotes = async (
+// Get all public posts
+export const getAllPosts = async (
   req: Request,
-  res: Response,
+  res: Response
 ): Promise<void> => {
   const page = Number(req.query.page) || 1;
   const limit = Number(req.query.limit) || 10;
 
-  const result = await NoteService.getMyNotes(req.user!.id, page, limit);
+  const result = await PostService.getAllPosts(
+    page,
+    limit
+  );
 
   res.status(200).json({
     success: true,
-    message: "Notes retrieved successfully",
+    message: 'Posts retrieved successfully',
     data: result,
   });
 };
 
-export const getNoteById = async (
+// Get one public post
+export const getPostById = async (
   req: Request,
-  res: Response,
+  res: Response
 ): Promise<void> => {
-  const note = await NoteService.getNoteById(
-    req.user!.id,
-    String(req.params.id),
+  const post = await PostService.getPostById(
+    String(req.params.id)
   );
 
   res.status(200).json({
     success: true,
-    message: "Note retrieved successfully",
-    data: {
-      note,
-    },
+    message: 'Post retrieved successfully',
+    data: { post },
   });
 };
 
-export const updateNote = async (
+// Get posts by user
+export const getPostsByUser = async (
   req: Request,
-  res: Response,
+  res: Response
 ): Promise<void> => {
-  const note = await NoteService.updateNote(
-    req.user!.id,
-    String(req.params.id),
-    req.body as UpdateNoteInput,
+  const page = Number(req.query.page) || 1;
+  const limit = Number(req.query.limit) || 10;
+
+  const result = await PostService.getPostsByUser(
+    String(req.params.userId),
+    page,
+    limit
   );
 
   res.status(200).json({
     success: true,
-    message: "Note updated successfully",
-    data: {
-      note,
-    },
+    message: 'User posts retrieved successfully',
+    data: result,
   });
 };
 
-export const deleteNote = async (
+// Update own post
+export const updatePost = async (
   req: Request,
-  res: Response,
+  res: Response
 ): Promise<void> => {
-  await NoteService.deleteNote(req.user!.id, String(req.params.id));
+  const post = await PostService.updatePost(
+    req.user!.id,
+    String(req.params.id),
+    req.body as UpdatePostInput
+  );
 
   res.status(200).json({
     success: true,
-    message: "Note deleted successfully",
+    message: 'Post updated successfully',
+    data: { post },
+  });
+};
+
+// Delete own post
+export const deletePost = async (
+  req: Request,
+  res: Response
+): Promise<void> => {
+  await PostService.deletePost(
+    req.user!.id,
+    String(req.params.id)
+  );
+
+  res.status(200).json({
+    success: true,
+    message: 'Post deleted successfully',
   });
 };
