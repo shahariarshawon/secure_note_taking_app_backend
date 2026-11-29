@@ -1,96 +1,117 @@
-import { Router } from "express";
+import { Router } from 'express';
 
 import {
-  createNote,
-  getMyNotes,
-  getNoteById,
-  updateNote,
-  deleteNote,
-} from "./post.controller";
+  createPost,
+  getAllPosts,
+  getPostById,
+  getPostsByUser,
+  updatePost,
+  deletePost,
+} from './post.controller';
 
 import {
-  createNoteSchema,
-  updateNoteSchema,
+  createPostSchema,
+  updatePostSchema,
   paginationSchema,
-  noteIdSchema,
-} from "./post.validation";
+  postIdSchema,
+  userIdSchema,
+} from './post.validation';
 
-import { authenticate } from "../../middlewares/auth.middleware";
+import { authenticate } from '../../middlewares/auth.middleware';
 
-import { validateBody } from "../auth/auth.validation";
+import { validateBody } from '../auth/auth.validation';
 
-import { asyncHandler } from "../../utils/asyncHandler";
+import { asyncHandler } from '../../utils/asyncHandler';
 
 const router = Router();
 
-// All note routes require authentication.
-router.use(authenticate);
+// Validate pagination query
+const validatePagination = (
+  req: any,
+  _res: any,
+  next: any
+) => {
+  const result = paginationSchema.safeParse(req.query);
 
-// Create a note.
-router.post("/", validateBody(createNoteSchema), asyncHandler(createNote));
+  if (!result.success) {
+    return next(result.error);
+  }
 
-// Get all notes belonging to the logged-in user.
+  next();
+};
+
+// Validate post ID
+const validatePostId = (
+  req: any,
+  _res: any,
+  next: any
+) => {
+  const result = postIdSchema.safeParse(req.params.id);
+
+  if (!result.success) {
+    return next(result.error);
+  }
+
+  next();
+};
+
+// Validate user ID
+const validateUserId = (
+  req: any,
+  _res: any,
+  next: any
+) => {
+  const result = userIdSchema.safeParse(req.params.userId);
+
+  if (!result.success) {
+    return next(result.error);
+  }
+
+  next();
+};
+
+// Public routes
 router.get(
-  "/",
-  (req, _res, next) => {
-    const result = paginationSchema.safeParse(req.query);
-
-    if (!result.success) {
-      return next(result.error);
-    }
-
-    req.query.page = String(result.data.page);
-    req.query.limit = String(result.data.limit);
-
-    next();
-  },
-  asyncHandler(getMyNotes),
+  '/',
+  validatePagination,
+  asyncHandler(getAllPosts)
 );
 
-// Get a single note.
+// Keep this route before /:id
 router.get(
-  "/:id",
-  (req, _res, next) => {
-    const result = noteIdSchema.safeParse(req.params.id);
-
-    if (!result.success) {
-      return next(result.error);
-    }
-
-    next();
-  },
-  asyncHandler(getNoteById),
+  '/user/:userId',
+  validateUserId,
+  validatePagination,
+  asyncHandler(getPostsByUser)
 );
 
-// Update a note.
+router.get(
+  '/:id',
+  validatePostId,
+  asyncHandler(getPostById)
+);
+
+// Authenticated routes
+router.post(
+  '/',
+  authenticate,
+  validateBody(createPostSchema),
+  asyncHandler(createPost)
+);
+
 router.patch(
-  "/:id",
-  (req, _res, next) => {
-    const result = noteIdSchema.safeParse(req.params.id);
-
-    if (!result.success) {
-      return next(result.error);
-    }
-
-    next();
-  },
-  validateBody(updateNoteSchema),
-  asyncHandler(updateNote),
+  '/:id',
+  authenticate,
+  validatePostId,
+  validateBody(updatePostSchema),
+  asyncHandler(updatePost)
 );
 
-// Delete a note.
 router.delete(
-  "/:id",
-  (req, _res, next) => {
-    const result = noteIdSchema.safeParse(req.params.id);
-
-    if (!result.success) {
-      return next(result.error);
-    }
-
-    next();
-  },
-  asyncHandler(deleteNote),
+  '/:id',
+  authenticate,
+  validatePostId,
+  asyncHandler(deletePost)
 );
 
 export default router;
