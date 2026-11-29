@@ -1,7 +1,7 @@
 # Dependencies
 node_modules/
 
-# Compiled files
+# Compiled output
 dist/
 
 # Environment variables
@@ -11,11 +11,14 @@ dist/
 
 # Logs
 *.log
-npm-debug.log*
+logs/
 
-# Test coverage
+# Testing
 coverage/
 
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Editor
+.vscode/
