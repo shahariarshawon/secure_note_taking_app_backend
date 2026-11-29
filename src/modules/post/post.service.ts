@@ -1,62 +1,154 @@
-import mongoose from "mongoose";
+import mongoose from 'mongoose';
 
-import Note from "../../models/note.model";
+import Post from '../../models/post.model';
+import { AppError } from '../../utils/AppError';
 
-import { AppError } from "../../utils/AppError";
+import type {
+  CreatePostInput,
+  UpdatePostInput,
+} from './post.validation';
 
-import type { CreateNoteInput, UpdateNoteInput } from "./post.validation";
-
-const createNote = async (userId: string, input: CreateNoteInput) => {
-  const note = await Note.create({
+// Create a post
+const createPost = async (
+  userId: string,
+  input: CreatePostInput
+) => {
+  const post = await Post.create({
     userId,
     title: input.title,
     content: input.content,
   });
 
-  return note;
+  return post;
 };
 
-const getMyNotes = async (userId: string, page: number, limit: number) => {
+// Get all public posts with pagination
+const getAllPosts = async (
+  page: number,
+  limit: number
+) => {
   const skip = (page - 1) * limit;
 
-  const [notes, totalNotes] = await Promise.all([
-    Note.find({ userId }).sort({ _id: -1 }).skip(skip).limit(limit).lean(),
+  const [posts, totalPosts] = await Promise.all([
+    Post.find()
+      .sort({ _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate('userId', 'name')
+      .lean(),
 
-    Note.countDocuments({ userId }),
+    Post.countDocuments(),
   ]);
 
   return {
-    notes,
+    posts,
     pagination: {
       currentPage: page,
       limit,
-      totalNotes,
-      totalPages: Math.ceil(totalNotes / limit),
+      totalPosts,
+      totalPages: Math.ceil(totalPosts / limit),
     },
   };
 };
 
-const getNoteById = async (userId: string, noteId: string) => {
-  const note = await Note.findOne({
-    _id: noteId,
-    userId,
-  });
+// Get one public post
+const getPostById = async (postId: string) => {
+  const post = await Post.findById(postId)
+    .populate('userId', 'name');
 
-  if (!note) {
-    throw new AppError(404, "Note not found");
+  if (!post) {
+    throw new AppError(404, 'Post not found');
   }
 
-  return note;
+  return post;
 };
 
-const updateNote = async (
+// Get posts belonging to a particular user
+// Uses one aggregation pipeline with $lookup
+const getPostsByUser = async (
   userId: string,
-  noteId: string,
-  input: UpdateNoteInput,
+  page: number,
+  limit: number
 ) => {
-  const note = await Note.findOneAndUpdate(
+  const skip = (page - 1) * limit;
+
+  const result = await Post.aggregate([
     {
-      _id: noteId,
+      $match: {
+        userId: new mongoose.Types.ObjectId(userId),
+      },
+    },
+
+    {
+      $sort: {
+        _id: -1,
+      },
+    },
+
+    {
+      $lookup: {
+        from: 'users',
+        localField: 'userId',
+        foreignField: '_id',
+        as: 'author',
+      },
+    },
+
+    {
+      $unwind: '$author',
+    },
+
+    {
+      $project: {
+        title: 1,
+        content: 1,
+        createdAt: 1,
+        updatedAt: 1,
+        userId: 1,
+        author: {
+          _id: '$author._id',
+          name: '$author.name',
+        },
+      },
+    },
+
+    {
+      $facet: {
+        posts: [
+          { $skip: skip },
+          { $limit: limit },
+        ],
+
+        totalCount: [
+          { $count: 'total' },
+        ],
+      },
+    },
+  ]);
+
+  const posts = result[0]?.posts ?? [];
+  const totalPosts = result[0]?.totalCount[0]?.total ?? 0;
+
+  return {
+    posts,
+    pagination: {
+      currentPage: page,
+      limit,
+      totalPosts,
+      totalPages: Math.ceil(totalPosts / limit),
+    },
+  };
+};
+
+// Update only the owner's post
+const updatePost = async (
+  userId: string,
+  postId: string,
+  input: UpdatePostInput
+) => {
+  const post = await Post.findOneAndUpdate(
+    {
+      _id: postId,
       userId,
     },
     {
@@ -65,31 +157,36 @@ const updateNote = async (
     {
       new: true,
       runValidators: true,
-    },
+    }
   );
 
-  if (!note) {
-    throw new AppError(404, "Note not found");
+  if (!post) {
+    throw new AppError(404, 'Post not found');
   }
 
-  return note;
+  return post;
 };
 
-const deleteNote = async (userId: string, noteId: string) => {
-  const note = await Note.findOneAndDelete({
-    _id: noteId,
+// Delete only the owner's post
+const deletePost = async (
+  userId: string,
+  postId: string
+) => {
+  const post = await Post.findOneAndDelete({
+    _id: postId,
     userId,
   });
 
-  if (!note) {
-    throw new AppError(404, "Note not found");
+  if (!post) {
+    throw new AppError(404, 'Post not found');
   }
 };
 
-export const NoteService = {
-  createNote,
-  getMyNotes,
-  getNoteById,
-  updateNote,
-  deleteNote,
+export const PostService = {
+  createPost,
+  getAllPosts,
+  getPostById,
+  getPostsByUser,
+  updatePost,
+  deletePost,
 };
