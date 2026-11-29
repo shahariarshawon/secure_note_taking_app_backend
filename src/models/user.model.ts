@@ -71,7 +71,7 @@ const userSchema = new Schema<IUser>(
 // Custom index for login and duplicate email prevention.
 userSchema.index(
   { email: 1 },
-  { unique: true, name: 'user_email_unique' }
+  { unique: true, name: 'email_1' }
 );
 
 const User = model<IUser>('User', userSchema);
