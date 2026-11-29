@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 
-import User from '../models/user.model';
+import {User} from '../models/user.model';
 import Note from '../models/note.model';
 import Post from '../models/post.model';
 

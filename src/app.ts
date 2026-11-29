@@ -1,15 +1,18 @@
-
 import express from 'express';
 import cors from 'cors';
-import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+
+import authRoutes from './modules/auth/auth.routes';
+
+import { errorHandler } from './middlewares/error.middleware';
 
 const app = express();
 
-// Security headers
-app.use(helmet());
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
 
-// Frontend communication
+// CORS configuration
 app.use(
   cors({
     origin: process.env.CLIENT_URL || 'http://localhost:5173',
@@ -17,18 +20,23 @@ app.use(
   })
 );
 
-// Request parsing
-app.use(express.json({ limit: '10kb' }));
-
-// Read cookies
+// Global middleware
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 // Health check
-app.get('/api/health', (_req, res) => {
+app.get('/health', (_req, res) => {
   res.status(200).json({
     success: true,
-    message: 'Secure Notes API is running',
+    message: 'Server is running',
   });
 });
+
+// API routes
+app.use('/api/v1/auth', authRoutes);
+
+// Global error handler must come after routes.
+app.use(errorHandler);
 
 export default app;
