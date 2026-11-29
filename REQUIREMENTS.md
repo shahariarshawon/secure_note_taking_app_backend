@@ -1,332 +1,271 @@
-# Secure Note-Taking Application --- Requirements
+# Secure Note-Taking Application
+## Software Requirements Specification
 
-**Document:** `requirement.md`\
-**Status:** Approved project scope and working assumptions\
-**Purpose:** Technical interview assignment
+**Project:** Secure Note-Taking Application  
+**Document:** Requirements Specification  
+**Status:** Finalized for Development
 
 ## 1. Project Overview
 
-Build a secure REST API and a minimal functional frontend for a
-note-taking platform. The backend must use **Node.js, Express, MongoDB,
-Mongoose and JWT**. The application supports user and admin roles,
-private notes, public posts, interest-based user grouping, pagination,
-and efficient database queries.
+The objective of this project is to develop a secure note-taking application with a RESTful backend API and a functional frontend. The application will support user authentication, role-based access control, personal note management, administrative user management, and public post functionality.
 
-The main evaluation priorities are backend correctness, security,
-role-based access control, MongoDB aggregation, and a justified indexing
-strategy. Frontend appearance is secondary.
+The backend will be developed using Node.js and Express.js, with MongoDB as the database and Mongoose for database operations. JWT will be used for authentication, and passwords will be securely hashed before storage.
 
-## 2. Roles and Permissions
+The primary focus of the project is backend functionality, security, database indexing, aggregation pipelines, and API optimization. The frontend will provide the necessary interface to demonstrate and interact with the backend features.
 
-  ------------------------------------------------------------------------
-  Capability          Guest               User                Admin
-  ------------ ------------------- ------------------- -------------------
-  Register /           Yes                 Yes                 Yes
-  log in                                               
+## 2. User Roles and Permissions
 
-  Read public          Yes                 Yes                 Yes
-  posts                                                
+The application will support two roles: **User** and **Admin**.
 
-  Create notes         No                  Own                 Own
+### 2.1 User
 
-  List, read,          No                  Own                 Own
-  update and                                           
-  delete notes                                         
+An authenticated user will be able to:
 
-  View all             No                  No                  Yes
-  users /                                              
-  individual                                           
-  user records                                         
+- Register and log in.
+- View and update permitted personal profile information.
+- Create, view, update, and delete their own notes.
+- Manage their own interests.
+- Create public posts.
+- View publicly available posts.
+- Update and delete their own posts.
 
-  Create,              No                  No                  Yes
-  update and                                           
-  delete user                                          
-  accounts                                             
+Users will not be allowed to access administrative functionality or other users' private notes.
 
-  Assign or            No                  No                  Yes
-  change user                                          
-  roles                                                
+### 2.2 Admin
 
-  View all             No                  No          Yes (read-only for
-  users' notes                                         other users' notes)
+The Admin role will inherit all User permissions and additionally allow administrators to:
 
-  Manage own           No                  Yes                 Yes
-  interests                                            
+- Create, view, update, and delete user accounts.
+- List all registered users.
+- Assign or modify user roles.
+- View all users' notes.
+- View users grouped by their interests.
 
-  Create posts         No                  Yes                 Yes
-
-  Update or            No                  Own                 Own
-  delete posts                                         
-
-  View users           No                  No                  Yes
-  grouped by                                           
-  interests                                            
-  ------------------------------------------------------------------------
-
-**Permission rules**
-
--   Public registration always creates a `user` account. A registrant
-    cannot choose or submit an admin role.
--   Admin inherits all User capabilities.
--   Admin can view every user's notes but cannot update or delete
-    another user's notes.
--   Admin can create, update, delete and list user accounts, including
-    changing roles.
--   Only the owner can update or delete a post. Posts are publicly
-    readable.
--   The interest-grouped user view is admin-only by default because it
-    exposes profile information.
--   No user may change their own role through profile update or other
-    user-controlled input.
+Administrators will have read-only access to notes belonging to other users. They will retain full CRUD permissions over their own notes.
 
 ## 3. Functional Requirements
 
-### 3.1 Authentication and Profiles
+### 3.1 Authentication and Authorization
 
--   **FR-01 --- Registration:** Allow public user registration with
-    validated name, email and password. Enforce unique email addresses
-    and hash passwords before storage.
--   **FR-02 --- Login:** Verify credentials and issue a signed JWT with
-    an expiry.
--   **FR-03 --- Protected access:** Require a valid JWT for protected
-    operations and enforce permissions on the server.
--   **FR-04 --- Profile:** An authenticated user can retrieve and update
-    their own permitted profile fields, including interests. Role
-    changes are excluded from self-service profile updates.
--   **FR-05 --- Admin bootstrap:** Create the initial administrator
-    through a secure seed/bootstrap process. Credentials must come from
-    environment variables or another secure secret source; never
-    hard-code a default password or commit secrets. Hash the password
-    and make the process safe to run intentionally without creating
-    duplicate administrators.
+- The application must support user registration and login.
+- Passwords must be hashed using bcrypt or Argon2 before being stored.
+- Successful login must generate a signed JWT with an appropriate expiration time.
+- Protected endpoints must verify the JWT before processing requests.
+- Role-based middleware must restrict administrative operations to authorized administrators.
+- Public registration must always assign the `user` role. Users must not be able to register themselves as administrators.
+- The initial administrator account must be created through a secure seed process using environment-based credentials.
+- Users must not be able to modify their own roles through profile updates.
 
-### 3.2 Notes
+### 3.2 User and Profile Management
 
--   **FR-06 --- Note CRUD:** Authenticated users can create, list,
-    retrieve, update and delete their own notes.
--   **FR-07 --- Ownership:** A user must not read, update or delete
-    another user's note, even if the note ID is known.
--   **FR-08 --- Admin note view:** Admin can list and retrieve all
-    users' notes. This permission is read-only for notes owned by other
-    users; admin can still manage their own notes.
--   **FR-09 --- Pagination:** User note lists and admin all-note lists
-    must be paginated.
+- Users must be able to retrieve and update their permitted profile information.
+- User profiles must contain an array of interests, such as `chess`, `reading`, or `photography`.
+- Users must be able to update their own interests.
+- Administrators must be able to create, list, update, and delete user accounts.
+- Administrators must be able to change user roles.
+- User listing endpoints must support pagination.
 
-### 3.3 User Administration
+### 3.3 Note Management
 
--   **FR-10 --- User management:** Admin can create, list, retrieve,
-    update and delete user accounts.
--   **FR-11 --- Role management:** Admin can assign or change roles.
-    Public registration and ordinary profile updates cannot grant admin
-    privileges.
--   **FR-12 --- Pagination:** Admin user lists must be paginated.
+Authenticated users must be able to perform the following operations on their own notes:
 
-### 3.4 Interests Aggregation
+- Create a note.
+- Retrieve a list of their notes.
+- Retrieve an individual note.
+- Update an existing note.
+- Delete a note.
 
--   **FR-13 --- Interests:** Store each user's interests as an array of
-    values. Users can update their own interests.
--   **FR-14 --- Group users:** Provide an admin-only view that groups
-    users by each interest. A user with multiple interests appears in
-    each applicable group.
--   **FR-15 --- Exact aggregation constraint:** Implement this scenario
-    with exactly **one `User.aggregate()` call**. Do not use separate
-    `find()`, `countDocuments()` or other collection methods to assemble
-    the result.
--   **FR-16 --- Aggregation pagination:** Apply pagination to the
-    grouped-interest results inside that same aggregation pipeline. Any
-    required pagination metadata must also be calculated within the
-    pipeline rather than by a separate query.
+Each note must be associated with its owner through a user reference.
 
-### 3.5 Public Posts and `$lookup`
+The backend must verify ownership before allowing a user to access, update, or delete a note.
 
--   **FR-17 --- Post CRUD:** Authenticated users can create, retrieve,
-    update and delete their own posts.
--   **FR-18 --- Public visibility:** Anyone, including unauthenticated
-    visitors, can read posts. Only an authenticated owner can update or
-    delete a post.
--   **FR-19 --- User posts aggregation:** Provide an endpoint to
-    retrieve posts belonging to a specified user using one aggregation
-    pipeline containing a `$lookup` stage. Do not assemble the result
-    using separate collection queries.
--   **FR-20 --- Post pagination:** Public post lists and user-specific
-    post results must support pagination. For user-specific results,
-    pagination must be implemented within the aggregation pipeline.
+Administrators must be able to view all users' notes through a separate administrative endpoint. This access will be read-only for notes belonging to other users.
 
-### 3.6 API Behaviour
+Both personal and administrative note-listing endpoints must support pagination.
 
--   **FR-21 --- Consistent responses:** Use appropriate HTTP status
-    codes and a consistent JSON response/error structure.
--   **FR-22 --- Validation:** Validate request bodies, route parameters,
-    IDs, roles and query parameters before database operations.
--   **FR-23 --- List operations:** Every REST API list endpoint must
-    support pagination, including notes, users, posts, admin notes and
-    grouped-interest results.
+### 3.4 Public Post Management
 
-## 4. Data Model
+The application will include a separate Posts collection.
 
-Use three primary Mongoose collections:
+- Authenticated users must be able to create posts.
+- All visitors, including unauthenticated users, must be able to view public posts.
+- Users must be able to update and delete their own posts.
+- Users must not be able to modify or delete posts belonging to others.
+- Administrators will have the same post permissions as ordinary users.
 
-  -----------------------------------------------------------------------
-  Collection              Main fields             Relationship
-  ----------------------- ----------------------- -----------------------
-  `Users`                 `_id`, `name`, `email`, One user has many notes
-                          `password`, `role`,     and posts
-                          `interests`, timestamps 
+The application must provide an endpoint to retrieve posts belonging to a particular user using a single MongoDB aggregation pipeline containing a `$lookup` stage.
 
-  `Notes`                 `_id`, `userId`,        `userId` references
-                          `title`, `content`,     `Users._id`
-                          timestamps              
+This operation must not depend on separate collection queries to assemble the result.
 
-  `Posts`                 `_id`, `userId`,        `userId` references
-                          `title`, `content`,     `Users._id`
-                          timestamps              
-  -----------------------------------------------------------------------
+### 3.5 User Grouping by Interests
 
-Notes and posts are separate collections so they can grow and be queried
-independently. Do not return password hashes in API responses. Use
-Mongoose timestamps where appropriate.
+The application must provide an administrative view that groups registered users according to their interests.
 
-## 5. Pagination Standard
+For example, users interested in chess must appear under the Chess group, while users interested in reading must appear under the Reading group.
 
-All list endpoints must accept validated `page` and `limit` query
-parameters.
+A user with multiple interests must appear in every relevant group.
 
--   Default: `page=1`, `limit=10`.
--   Maximum page size: `limit=100`.
--   Reject non-integer, zero or negative values.
--   Use a deterministic sort, initially `_id` descending, to make
-    pagination stable.
--   Return the requested page, page size and relevant pagination
-    metadata.
--   For the two constrained aggregation scenarios, pagination must
-    remain inside the single required aggregation pipeline.
+This functionality must be implemented using exactly one `User.aggregate()` call. No separate `find()`, `countDocuments()`, or other collection methods may be used to construct the result.
 
-These defaults can be adjusted if implementation testing identifies a
-justified need.
+Pagination and any required pagination metadata must be handled within the same aggregation pipeline.
 
-## 6. Indexing Requirements and Constraints
+## 4. Database Requirements
 
-All custom indexes must be declared visibly with **Mongoose
-`schema.index()`**. Do not add indexes without a specific query or
-constraint to justify them.
+The application will use MongoDB with Mongoose and maintain three primary collections.
 
-  --------------------------------------------------------------------------
-  Collection              Required custom index      Supports
-  ----------------------- -------------------------- -----------------------
-  Users                   `{ email: 1 }` with        Login lookup and
-                          `unique: true`             duplicate-email
-                                                     prevention
+| Collection | Main fields |
+|---|---|
+| Users | `_id`, `name`, `email`, `password`, `role`, `interests`, `createdAt`, `updatedAt` |
+| Notes | `_id`, `userId`, `title`, `content`, `createdAt`, `updatedAt` |
+| Posts | `_id`, `userId`, `title`, `content`, `createdAt`, `updatedAt` |
 
-  Notes                   `{ userId: 1, _id: -1 }`   A user's notes, sorted
-                                                     and paginated
+The `userId` field in the Notes and Posts collections will reference the corresponding user document.
 
-  Posts                   `{ userId: 1, _id: -1 }`   `$lookup` by user and
-                                                     user-specific post
-                                                     pagination
-  --------------------------------------------------------------------------
+Notes and posts will be maintained separately from user profiles to allow independent retrieval, management, and pagination.
 
--   MongoDB's built-in `_id` index supports direct document lookups and
-    global `_id`-ordered lists; do not recreate it.
--   The `Posts.userId` index supports the foreign-key lookup from the
-    Users-to-Posts aggregation.
--   A full users-by-interest grouping operation may need to scan the
-    Users collection. Do not add an `interests` index solely on the
-    assumption that it will accelerate an unfiltered `$unwind`/`$group`
-    operation.
--   Confirm index use with `explain("executionStats")` against
-    representative queries and aggregation pipelines.
--   Add another index only if a demonstrated query pattern requires it
-    and its benefit outweighs its write/storage cost.
+Mongoose timestamps will be enabled where appropriate.
 
-## 7. Security and Validation Requirements
+## 5. Database Indexing and Optimization
 
-### Required
+Database indexes must be created using the Mongoose `schema.index()` method so that their definitions are clearly visible during code review.
 
--   Hash passwords with bcrypt or Argon2; never store plaintext
-    passwords.
--   Keep JWT secrets and database credentials in environment variables.
--   Set JWT expiry and verify signatures on protected requests.
--   Enforce authentication, role checks and resource ownership on the
-    backend.
--   Prevent mass assignment and privilege escalation; allowlist fields
-    users may update.
--   Validate email, password, role, ObjectId, note/post fields,
-    interests and pagination inputs.
--   Avoid exposing password hashes, secrets, stack traces or sensitive
-    internal details in responses.
--   Use centralized error handling and safe database query construction.
+Only indexes that are necessary to support the application's actual queries and constraints should be implemented.
 
-### Recommended hardening
+The initial indexing strategy will include:
 
--   Rate-limit registration and login endpoints.
--   Use Helmet security headers and a restrictive CORS allowlist.
--   Set request-body size limits.
--   Apply input sanitization and protect against NoSQL injection.
--   Use HTTPS in production and avoid logging credentials or JWTs.
--   Prevent accidental deletion or demotion of the last active
-    administrator.
+| Collection | Proposed index | Purpose |
+|---|---|---|
+| Users | `{ email: 1 }` (unique) | Login and duplicate-email prevention |
+| Notes | `{ userId: 1, _id: -1 }` | User-specific note retrieval and pagination |
+| Posts | `{ userId: 1, _id: -1 }` | User-specific post retrieval and `$lookup` support |
+
+MongoDB's default `_id` index will be used for direct document lookups. It will not be recreated.
+
+The interest-grouping aggregation will be evaluated separately because a full-collection grouping operation may still require scanning user documents.
+
+Index effectiveness will be examined using MongoDB's `explain("executionStats")` functionality.
+
+No additional indexes will be introduced without a clear query-based justification.
+
+## 6. API Pagination Requirements
+
+All REST API list operations must support pagination.
+
+The following initial defaults will be used:
+
+- Default page: `1`
+- Default limit: `10`
+- Maximum limit: `100`
+- Invalid, zero, and negative pagination values must be rejected.
+- Results must use a deterministic sorting order.
+
+Pagination must be supported for:
+
+- User listings.
+- Personal note listings.
+- Administrative note listings.
+- Public post listings.
+- User-specific post retrieval.
+- Grouped-interest results.
+
+For the two required aggregation scenarios, pagination must be implemented within the respective aggregation pipeline.
+
+## 7. Security and Input Validation
+
+The application must implement appropriate security and validation measures.
+
+### Required validation
+
+- Validate email formats and enforce unique email addresses.
+- Enforce minimum password requirements.
+- Validate MongoDB ObjectId parameters.
+- Validate note and post titles and content.
+- Validate user roles and interest values.
+- Validate pagination parameters.
+- Prevent unauthorized access to other users' resources.
+- Prevent users from modifying restricted fields, particularly their roles.
+- Ensure password hashes and sensitive information are excluded from API responses.
+- Use centralized error handling and appropriate HTTP status codes.
+
+### Additional security measures
+
+The following measures will also be implemented where appropriate:
+
+- Rate limiting for authentication endpoints.
+- Helmet for HTTP security headers.
+- Restrictive CORS configuration.
+- Request body size limits.
+- Protection against NoSQL injection.
+- Secure environment variable management.
+- HTTPS for production deployment.
+- Safe error responses without exposing internal stack traces.
+- Protection against accidental deletion or demotion of the last active administrator.
 
 ## 8. Non-Functional Requirements
 
--   **Maintainability:** Keep routes, controllers, services, models,
-    middleware, configuration and validation responsibilities clearly
-    separated where useful.
--   **Reliability:** Handle invalid input, missing records, database
-    failures and authorization failures consistently.
--   **Performance:** Use pagination, justified indexes and efficient
-    aggregation pipelines.
--   **Compatibility:** Frontend must communicate with the deployed REST
-    API.
--   **Deployment:** Host MongoDB on MongoDB Atlas, backend on Render (or
-    an equivalent reliable host), and frontend on Vercel or Netlify.
--   **Configuration:** Provide an `.env.example`; never commit real
-    secrets.
--   **Documentation:** Provide setup instructions, environment-variable
-    names, API documentation and safe test-account instructions.
+The application must meet the following quality requirements:
 
-## 9. Minimum Acceptance Criteria
+- **Security:** Authentication, authorization, password protection, and resource ownership must be enforced on the backend.
+- **Performance:** Database queries must use appropriate indexes and pagination.
+- **Maintainability:** The backend must follow a clear, modular structure with separated responsibilities.
+- **Reliability:** Errors and invalid requests must be handled consistently.
+- **Scalability:** Notes and posts must be stored independently to support future growth.
+- **Usability:** The frontend must provide a straightforward interface for the application's main features.
+- **Deployment:** Both frontend and backend must be accessible through their respective live URLs.
 
-The project is acceptable when:
+## 9. Technology Stack and Deployment
 
-1.  Public registration creates only User accounts, passwords are
-    hashed, and login returns a valid expiring JWT.
-2.  Protected endpoints reject missing, invalid and expired tokens.
-3.  Users can perform CRUD only on their own notes; admin can view all
-    notes but cannot modify another user's notes.
-4.  Admin can create, list, retrieve, update and delete users and change
-    their roles.
-5.  Users can update their interests, and the admin interest view groups
-    users correctly.
-6.  Interest grouping uses exactly one `User.aggregate()` call, with
-    pagination and any metadata inside that pipeline.
-7.  Posts support the agreed CRUD permissions and are publicly readable.
-8.  Retrieving a user's posts uses one aggregation pipeline with
-    `$lookup`; user-specific results are paginated within that pipeline.
-9.  Every list endpoint supports validated pagination.
-10. Custom indexes are declared with `schema.index()`, justified against
-    query patterns and checked with execution plans.
-11. API responses do not expose password hashes or secrets.
-12. Frontend and backend are deployed and the main flows work in
-    production.
+| Component | Technology |
+|---|---|
+| Backend | Node.js, Express.js |
+| Database | MongoDB |
+| ODM | Mongoose |
+| Authentication | JWT |
+| Password hashing | bcrypt or Argon2 |
+| Frontend | React |
+| API testing | Postman |
+| Database inspection | MongoDB Compass |
+| Version control | Git and GitHub |
+| Database hosting | MongoDB Atlas |
+| Backend hosting | Render |
+| Frontend hosting | Vercel |
 
-## 10. Out of Scope
+Environment-specific credentials and secrets must be stored securely and must not be committed to GitHub.
 
-Unless the employer requests them or time remains after all required
-work is complete, do not implement email verification, password reset,
-refresh-token rotation, multi-factor authentication, real-time
-collaboration, file attachments, note sharing, or elaborate frontend
-styling.
+## 10. Acceptance Criteria
 
-## 11. Delivery Requirements
+The project will be considered complete when the following conditions are satisfied:
 
-Submit the work by replying **Reply All** to the original employer
-email, not by starting a new thread. Include:
+1. Users can register and log in securely.
+2. Passwords are hashed and JWT authentication works correctly.
+3. Role-based access control prevents unauthorized administrative access.
+4. Users can perform CRUD operations only on their own notes.
+5. Administrators can manage users and view all users' notes without modifying other users' notes.
+6. User interests can be maintained and users can be grouped by interests.
+7. Interest grouping uses exactly one `User.aggregate()` call, including pagination.
+8. Posts are publicly readable and users can manage their own posts.
+9. Retrieving a particular user's posts uses a single aggregation pipeline with `$lookup`.
+10. Every list operation supports pagination.
+11. Necessary indexes are defined using `schema.index()` and their effectiveness is verified.
+12. Additional security and input validation measures are implemented.
+13. The frontend and backend are deployed and their integration is verified.
+14. The application can run locally and can be demonstrated during the technical interview.
 
--   Frontend GitHub repository URL.
--   Backend GitHub repository URL.
--   Live frontend URL.
--   Live backend API URL (if applicable).
+## 11. Project Scope Limitations
 
-Ensure the project runs locally and prepare to explain the architecture,
-authorization rules, aggregation pipelines, indexes, validation and
-deployment during the interview.
+The project will focus on the requirements specified in the technical assignment.
+
+Features such as email verification, password recovery, multi-factor authentication, refresh-token rotation, real-time collaboration, and file attachments are outside the initial scope unless explicitly requested or time permits after completing the mandatory requirements.
+
+## 12. Submission Requirements
+
+The completed project must be submitted by replying to all recipients in the original assignment email.
+
+The submission must contain:
+
+- Frontend GitHub repository URL.
+- Backend GitHub repository URL.
+- Live frontend website URL.
+- Live backend API URL, where applicable.
+
+The development environment must remain functional so that the application can be demonstrated locally during the technical interview.
