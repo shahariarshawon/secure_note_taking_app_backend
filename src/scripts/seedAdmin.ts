@@ -22,7 +22,6 @@ const seedAdmin = async (): Promise<void> => {
     const existingAdmin = await User.findOne({ email });
 
     if (existingAdmin) {
-      console.log('An account with this admin email already exists');
       return;
     }
 
@@ -35,8 +34,6 @@ const seedAdmin = async (): Promise<void> => {
       role: 'admin',
       status: 'active',
     });
-
-    console.log('Initial admin account created successfully');
   } catch (error) {
     console.error('Admin seeding failed:', error);
     process.exitCode = 1;

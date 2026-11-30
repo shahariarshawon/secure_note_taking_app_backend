@@ -16,16 +16,12 @@ const connectDB = async (): Promise<void> => {
       serverSelectionTimeoutMS: 10000,
     });
 
-    console.log('MongoDB connected successfully');
-
     // Ensure schema-defined indexes exist.
     await Promise.all([
       User.createIndexes(),
       Note.createIndexes(),
       Post.createIndexes(),
     ]);
-
-    console.log('Database indexes created successfully');
   } catch (error) {
     console.error('MongoDB connection failed:', error);
     throw error;
