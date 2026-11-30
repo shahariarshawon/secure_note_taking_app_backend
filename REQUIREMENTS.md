@@ -48,7 +48,7 @@ Administrators will have read-only access to notes belonging to other users. The
 ### 3.1 Authentication and Authorization
 
 - The application must support user registration and login.
-- Passwords must be hashed using bcrypt or Argon2 before being stored.
+- Passwords must be hashed using bcrypt before being stored.
 - Successful login must generate a signed JWT with an appropriate expiration time.
 - Protected endpoints must verify the JWT before processing requests.
 - Role-based middleware must restrict administrative operations to authorized administrators.
@@ -217,11 +217,14 @@ The application must meet the following quality requirements:
 
 | Component | Technology |
 |---|---|
-| Backend | Node.js, Express.js |
+| Backend | Node.js, Express.js v5 |
+| Language | TypeScript |
 | Database | MongoDB |
 | ODM | Mongoose |
-| Authentication | JWT |
-| Password hashing | bcrypt or Argon2 |
+| Authentication | JWT + HTTP-only cookies |
+| Validation | Zod |
+| Password hashing | bcrypt |
+| Package manager | pnpm |
 | Frontend | React |
 | API testing | Postman |
 | Database inspection | MongoDB Compass |

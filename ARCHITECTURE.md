@@ -3,9 +3,9 @@
 
 ### 1. Architecture Overview
 
-The application will follow a **Modular Layered Architecture** using React, Node.js, Express.js and MongoDB.
+The application follows a **Modular Layered Architecture** using Node.js, Express.js, TypeScript and MongoDB.
 
-The system will have three main layers:
+The system has three main layers:
 
 - **Frontend:** React handles user interaction and displays application data.
 - **Backend:** Express.js manages API requests, authentication, authorization, validation and business logic.
@@ -18,11 +18,14 @@ The frontend communicates with the backend through REST APIs over HTTPS. All dat
 | Component | Technology |
 |---|---|
 | Frontend | React |
-| Backend | Node.js, Express.js |
+| Backend | Node.js, Express.js v5 |
+| Language | TypeScript |
 | Database | MongoDB Atlas |
 | ODM | Mongoose |
-| Authentication | JWT |
+| Authentication | JWT + HTTP-only cookies |
+| Validation | Zod |
 | Password hashing | bcrypt |
+| Package manager | pnpm |
 | API testing | Postman |
 | Version control | Git, GitHub |
 | Backend deployment | Render |
@@ -30,39 +33,39 @@ The frontend communicates with the backend through REST APIs over HTTPS. All dat
 
 ### 3. Backend Architecture
 
-The backend will use a modular structure to keep different responsibilities separate.
+The backend uses a modular structure to keep different responsibilities separate.
 
 ```text
-backend/
-├── src/
-│   ├── config/
-│   ├── models/
-│   ├── routes/
-│   ├── controllers/
-│   ├── services/
-│   ├── middlewares/
-│   ├── validators/
-│   ├── utils/
-│   ├── app.js
-│   └── server.js
-│
+src/
+├── config/          # Database connection and env validation
+├── middlewares/     # Auth guard and global error handler
+├── models/          # Mongoose schemas (User, Note, Post)
+├── modules/
+│   ├── auth/        # Register, login, logout (controller, service, routes, validation)
+│   ├── note/        # Note CRUD (controller, service, routes, validation)
+│   ├── post/        # Post CRUD + aggregation (controller, service, routes, validation)
+│   ├── profile/     # User profile view/update (controller, service, routes, validation)
+│   └── admin/       # Admin-only management (controller, service, routes, validation)
 ├── scripts/
-│   └── seedAdmin.js
-├── tests/
-├── .env.example
-├── .gitignore
-└── package.json
+│   └── seedAdmin.ts # Initial admin seed script
+├── types/           # Express type augmentations
+├── utils/           # AppError, asyncHandler, JWT, cookie, password helpers
+├── app.ts           # Express app setup (middleware, routes)
+└── server.ts        # HTTP server entry point
+
+dist/                # Compiled JavaScript output (TypeScript build)
+.env.example         # Environment variable template
+tsconfig.json        # TypeScript compiler configuration
+package.json
 ```
 
 Each layer has a specific responsibility:
 
-- **Routes:** Define API endpoints.
-- **Middlewares:** Handle authentication and authorization.
-- **Controllers:** Process requests and prepare responses.
-- **Services:** Contain application business logic.
+- **Modules:** Each feature (auth, note, post, profile, admin) is self-contained with its own routes, controller, service and validation.
+- **Middlewares:** Handle authentication, role-based authorization and global error handling.
 - **Models:** Define database schemas and indexes.
-- **Validators:** Validate incoming data.
-- **Config:** Manage database and environment configuration.
+- **Utils:** Shared helpers — JWT signing/verification, password hashing, cookie management and error classes.
+- **Config:** Manage database connection and environment variable validation.
 
 This structure provides separation of concerns without introducing unnecessary architectural complexity.
 
